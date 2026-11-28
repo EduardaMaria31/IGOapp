@@ -10,6 +10,9 @@ import Operacao from './pages/Operacao';
 import ConsultaVagas from './pages/ConsultaVagas';
 import ConsultaPrecos from './pages/ConsultaPrecos';
 import Usuarios from './pages/Usuarios';
+import GestaoPrecos from './pages/GestaoPrecos';
+
+
 
 // Protege rotas que exigem login (definida aqui mesmo, sem depender de outro arquivo).
 function RotaPrivada({ children }) {
@@ -39,6 +42,7 @@ export default function App() {
         <Route path="/consulta-vagas" element={<RotaPrivada><ConsultaVagas /></RotaPrivada>} />
         <Route path="/consulta-precos" element={<RotaPrivada><ConsultaPrecos /></RotaPrivada>} />
         <Route path="/usuarios" element={<RotaPrivada><Usuarios /></RotaPrivada>} />
+        <Route path='/gestao-precos' element={<RotaPrivada><GestaoPrecos /></RotaPrivada>} />
 
         {/* Qualquer outra rota vai para o login */}
         <Route path="*" element={<Navigate to="/login" replace />} />
