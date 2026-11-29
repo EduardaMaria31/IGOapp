@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 
@@ -20,6 +21,8 @@ function Icone({ nome }) {
 // Menu lateral compartilhado por todas as telas.
 // - As opções de operação aparecem para todos os perfis.
 // - As opções de administração só aparecem para quem é administrador.
+// O painel é desenhado direto no <body> (portal): se ficasse dentro do <header>,
+// o backdrop-filter do header prenderia o "position: fixed" na altura da barra.
 export default function MenuLateral({ atual }) {
   const navigate = useNavigate();
   const [aberto, setAberto] = useState(false);
@@ -39,6 +42,19 @@ export default function MenuLateral({ atual }) {
     })();
   }, []);
 
+  // Enquanto o menu está aberto: Esc fecha e a página atrás não rola
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const aoTeclar = (e) => { if (e.key === 'Escape') setAberto(false); };
+    window.addEventListener('keydown', aoTeclar);
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', aoTeclar);
+      document.body.style.overflow = overflowAnterior;
+    };
+  }, [aberto]);
+
   const ehAdmin = perfil === 'administrador';
 
   const itensOperacao = [
@@ -52,13 +68,20 @@ export default function MenuLateral({ atual }) {
   ];
 
   function ir(rota) { setAberto(false); navigate(rota); }
-  async function sair() { await supabase.auth.signOut(); navigate('/login'); }
+  async function sair() {
+    setAberto(false);
+    await supabase.auth.signOut();
+    navigate('/login');
+  }
 
-  function LinkItem({ item }) {
+  function renderItem(item) {
     const ativo = item.key === atual;
     return (
       <button
+        key={item.key}
+        type="button"
         onClick={() => ir(item.rota)}
+        aria-current={ativo ? 'page' : undefined}
         style={{ ...st.item, ...(ativo ? st.itemAtivo : {}) }}>
         <span style={st.itemIcone}><Icone nome={item.icone} /></span>
         {item.label}
@@ -66,46 +89,53 @@ export default function MenuLateral({ atual }) {
     );
   }
 
+  const painel = aberto && (
+    <div style={st.overlay} onClick={() => setAberto(false)}>
+      <aside
+        style={st.drawer}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu de navegação"
+        onClick={(e) => e.stopPropagation()}>
+        <div style={st.drawerHeader}>
+          <div style={st.drawerInfo}>
+            <div style={st.drawerNome}>{nome || 'Usuário'}</div>
+            <div style={st.drawerPerfil}>Perfil: {ehAdmin ? 'Administrador' : 'Operador'}</div>
+          </div>
+          <button type="button" style={st.fechar} onClick={() => setAberto(false)} aria-label="Fechar menu">✕</button>
+        </div>
+
+        <nav style={st.grupo}>
+          <span style={st.grupoTitulo}>Operação</span>
+          {itensOperacao.map(renderItem)}
+        </nav>
+
+        {ehAdmin && (
+          <nav style={st.grupo}>
+            <span style={st.grupoTitulo}>Administração</span>
+            {itensAdmin.map(renderItem)}
+          </nav>
+        )}
+
+        <div style={st.rodape}>
+          <button type="button" onClick={sair} style={st.itemSair}>
+            <span style={st.itemIcone}><Icone nome="sair" /></span>
+            Sair
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+
   return (
     <>
-      <button onClick={() => setAberto(true)} style={st.botaoMenu} title="Abrir menu">
+      <button type="button" onClick={() => setAberto(true)} style={st.botaoMenu} title="Abrir menu" aria-haspopup="dialog">
         <Icone nome="menu" />
         <span style={st.botaoMenuTxt}>Menu</span>
         <span style={st.perfilBadge}>{ehAdmin ? 'ADMIN' : 'OPERADOR'}</span>
       </button>
 
-      {aberto && (
-        <div style={st.overlay} onClick={() => setAberto(false)}>
-          <aside style={st.drawer} onClick={(e) => e.stopPropagation()}>
-            <div style={st.drawerHeader}>
-              <div>
-                <div style={st.drawerNome}>{nome || 'Usuário'}</div>
-                <div style={st.drawerPerfil}>Perfil: {ehAdmin ? 'ADMINISTRADOR' : 'OPERADOR'}</div>
-              </div>
-              <button style={st.fechar} onClick={() => setAberto(false)}>✕</button>
-            </div>
-
-            <nav style={st.grupo}>
-              <span style={st.grupoTitulo}>Operação</span>
-              {itensOperacao.map((it) => <LinkItem key={it.key} item={it} />)}
-            </nav>
-
-            {ehAdmin && (
-              <nav style={st.grupo}>
-                <span style={st.grupoTitulo}>Administração</span>
-                {itensAdmin.map((it) => <LinkItem key={it.key} item={it} />)}
-              </nav>
-            )}
-
-            <div style={st.rodape}>
-              <button onClick={sair} style={st.itemSair}>
-                <span style={st.itemIcone}><Icone nome="sair" /></span>
-                Sair
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
+      {painel && createPortal(painel, document.body)}
     </>
   );
 }
@@ -114,12 +144,13 @@ const st = {
   botaoMenu: { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 4, border: '1px solid rgba(255,255,255,0.3)', background: 'rgba(255,255,255,0.1)', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   botaoMenuTxt: { letterSpacing: 0.3 },
   perfilBadge: { marginLeft: 4, padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 800, letterSpacing: 0.5, background: 'rgba(249,96,0,0.2)', border: '1px solid rgba(249,96,0,0.5)', color: ORANGE },
-  overlay: { position: 'fixed', inset: 0, background: 'rgba(5, 23, 69, 0.5)', backdropFilter: 'blur(3px)', zIndex: 60, display: 'flex', justifyContent: 'flex-end', animation: 'fadeIn 0.2s ease' },
-  drawer: { width: 300, maxWidth: '85vw', height: '100%', background: '#071a5c', borderLeft: '1px solid rgba(253, 237, 237, 0.15)', boxShadow: '-20px 0 50px rgba(0,0,0,0.5)', padding: 20, display: 'flex', flexDirection: 'column', gap: 18, animation: 'slideIn 0.25s ease' },
-  drawerHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.12)' },
-  drawerNome: { fontSize: 16, fontWeight: 800, color: '#fff' },
-  drawerPerfil: { fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', marginTop: 2 },
-  fechar: { background: 'transparent', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' },
+  overlay: { position: 'fixed', inset: 0, background: 'rgba(5, 23, 69, 0.55)', backdropFilter: 'blur(3px)', zIndex: 1000, display: 'flex', justifyContent: 'flex-end', animation: 'fadeIn 0.2s ease', fontFamily: "'Inter', system-ui, sans-serif", textAlign: 'left' },
+  drawer: { boxSizing: 'border-box', width: 320, maxWidth: '88vw', height: '100%', overflowY: 'auto', background: '#071a5c', borderLeft: '1px solid rgba(255,255,255,0.15)', boxShadow: '-20px 0 50px rgba(0,0,0,0.5)', padding: 20, display: 'flex', flexDirection: 'column', gap: 18, animation: 'slideIn 0.25s ease' },
+  drawerHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.12)' },
+  drawerInfo: { minWidth: 0, flex: 1 },
+  drawerNome: { fontSize: 16, fontWeight: 800, color: '#fff', overflowWrap: 'anywhere', lineHeight: 1.3 },
+  drawerPerfil: { fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', marginTop: 4 },
+  fechar: { flexShrink: 0, background: 'transparent', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer', padding: 4, lineHeight: 1 },
   grupo: { display: 'flex', flexDirection: 'column', gap: 4 },
   grupoTitulo: { fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: 0.6, margin: '0 0 6px 4px' },
   item: { display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 6, border: '1px solid transparent', background: 'transparent', color: 'rgba(255,255,255,0.9)', fontSize: 14, fontWeight: 600, cursor: 'pointer', textAlign: 'left' },

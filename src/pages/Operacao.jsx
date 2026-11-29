@@ -1,5 +1,4 @@
 import { useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
 import MenuLateral from '../components/MenuLateral';
 import igoLogo from '../assets/logo-igo-10.png';
@@ -29,6 +28,15 @@ function IconeOlho() {
     </svg>
   );
 }
+// Ícone de câmera (botão "Ler por foto")
+function IconeCamera() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
+  );
+}
 // Linha de informação usada no cartão de detalhes
 function Info({ label, valor }) {
   return (
@@ -48,8 +56,6 @@ function paraData(ts) {
 }
 
 export default function Operacao() {
-  const navigate = useNavigate();
-
   const [vagas, setVagas] = useState([]);
   const [ativas, setAtivas] = useState([]);
   const [precos, setPrecos] = useState({}); // chave: `${patio_id}|${tipo}`
@@ -326,7 +332,7 @@ export default function Operacao() {
         </div>
 
         {msg && (
-          <div style={{ ...s.aviso, ...(msgTipo === 'erro' ? s.avisoErro : s.avisoOk) }}>{msg}</div>
+          <div role="status" style={{ ...s.aviso, ...(msgTipo === 'erro' ? s.avisoErro : s.avisoOk) }}>{msg}</div>
         )}
 
         {/* Registrar entrada */}
@@ -334,61 +340,82 @@ export default function Operacao() {
           <span style={s.bracketTopRight} />
           <div style={s.card}>
             <h2 style={s.sectionTitle}>Registrar entrada</h2>
-            <form onSubmit={registrarEntrada} style={s.formRow}>
-              <label style={s.field}>
-                <span style={s.fieldLabel}>Placa *</span>
-                <input style={s.input} placeholder="Ex.: ABC1D23" value={placa} required maxLength={7}
-                  onChange={(e) => { setPlaca(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7)); setPlacaConhecida(false); }}
-                  onBlur={buscarVeiculo} />
-              </label>
-              <div style={s.field}>
-                <span style={s.fieldLabel}>&nbsp;</span>
-                <button type="button" style={s.btnFoto} onClick={() => fotoRef.current?.click()} disabled={lendoPlaca}>
-                  {lendoPlaca ? 'Lendo...' : 'Ler placa por foto'}
-                </button>
+            <form onSubmit={registrarEntrada} className="op-form">
+
+              {/* Placa + leitura por foto */}
+              <div className="op-field op-placa" style={s.field}>
+                <label htmlFor="op-placa" style={s.fieldLabel}>Placa *</label>
+                <div style={s.placaRow}>
+                  <input
+                    id="op-placa"
+                    className="op-input"
+                    style={{ ...s.input, flex: 1, minWidth: 0, fontWeight: 700, letterSpacing: 1.5 }}
+                    placeholder="Ex.: ABC1D23"
+                    value={placa}
+                    required
+                    maxLength={7}
+                    autoComplete="off"
+                    onChange={(e) => { setPlaca(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7)); setPlacaConhecida(false); }}
+                    onBlur={buscarVeiculo}
+                  />
+                  <button type="button" style={{ ...s.btnFoto, opacity: lendoPlaca ? 0.7 : 1 }} onClick={() => fotoRef.current?.click()} disabled={lendoPlaca} title="Ler a placa a partir de uma foto">
+                    <IconeCamera />
+                    {lendoPlaca ? 'Lendo...' : 'Ler por foto'}
+                  </button>
+                </div>
                 <input ref={fotoRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={aoSelecionarFoto} />
               </div>
-              <label style={s.field}>
-                <span style={s.fieldLabel}>Modelo *</span>
-                <input style={s.input} placeholder="Ex.: Fiat Uno" value={modelo} required
+
+              <div className="op-field op-modelo" style={s.field}>
+                <label htmlFor="op-modelo" style={s.fieldLabel}>Modelo *</label>
+                <input id="op-modelo" className="op-input" style={s.input} placeholder="Ex.: Fiat Uno" value={modelo} required
                   onChange={(e) => setModelo(e.target.value)} />
-              </label>
-              <label style={s.field}>
-                <span style={s.fieldLabel}>Tipo</span>
-                <select style={s.input} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              </div>
+
+              <div className="op-field op-tipo" style={s.field}>
+                <label htmlFor="op-tipo" style={s.fieldLabel}>Tipo</label>
+                <select id="op-tipo" className="op-input" style={s.input} value={tipo} onChange={(e) => setTipo(e.target.value)}>
                   <option value="carro">Carro</option>
                   <option value="moto">Moto</option>
                 </select>
-              </label>
-              <label style={s.field}>
-                <span style={s.fieldLabel}>Proprietário (opcional)</span>
-                <input style={s.input} placeholder="Ex.: João Silva" value={donoNome}
+              </div>
+
+              <div className="op-field op-dono" style={s.field}>
+                <label htmlFor="op-dono" style={s.fieldLabel}>Proprietário (opcional)</label>
+                <input id="op-dono" className="op-input" style={s.input} placeholder="Ex.: João Silva" value={donoNome}
                   onChange={(e) => setDonoNome(e.target.value)} />
-              </label>
-              <label style={s.field}>
-                <span style={s.fieldLabel}>Telefone (opcional)</span>
-                <input style={s.input} placeholder="Ex.: (81) 99999-0000" value={donoTel}
+              </div>
+
+              <div className="op-field op-tel" style={s.field}>
+                <label htmlFor="op-tel" style={s.fieldLabel}>Telefone (opcional)</label>
+                <input id="op-tel" className="op-input" style={s.input} type="tel" placeholder="Ex.: (81) 99999-0000" value={donoTel}
                   onChange={(e) => setDonoTel(e.target.value)} />
-              </label>
-              <label style={s.field}>
-                <span style={s.fieldLabel}>Vaga</span>
-                <select style={s.input} value={vagaId} onChange={(e) => setVagaId(e.target.value)}>
+              </div>
+
+              <div className="op-field op-vaga" style={s.field}>
+                <label htmlFor="op-vaga" style={s.fieldLabel}>Vaga</label>
+                <select id="op-vaga" className="op-input" style={s.input} value={vagaId} onChange={(e) => setVagaId(e.target.value)}>
                   <option value="">Escolha uma vaga livre</option>
                   {livres.map((v) => <option key={v.id} value={v.id}>Vaga {v.numero}</option>)}
                 </select>
-              </label>
-              <button type="submit" style={s.button}>Registrar entrada</button>
-              {placaConhecida && <span style={s.reconhecido}>Veículo reconhecido — dados preenchidos automaticamente.</span>}
+              </div>
+
+              <div className="op-rodape">
+                {placaConhecida
+                  ? <span style={s.reconhecido}>Veículo reconhecido — dados preenchidos automaticamente.</span>
+                  : <span />}
+                <button type="submit" className="op-btn" style={s.button}>Registrar entrada</button>
+              </div>
             </form>
             {livres.length === 0 && <p style={s.hint}>Nenhuma vaga livre no momento.</p>}
           </div>
         </div>
 
-        {/* Carros no pátio agora */}
+        {/* Veículos no pátio agora */}
         <div style={s.cardWrapper}>
           <span style={s.bracketBottomLeft} />
           <div style={s.card}>
-            <h2 style={s.sectionTitle}>Carros no pátio agora</h2>
+            <h2 style={s.sectionTitle}>Veículos no pátio agora</h2>
             <div style={s.tableResponsive}>
               <table style={s.table}>
                 <thead>
@@ -409,14 +436,14 @@ export default function Operacao() {
                       <td style={s.td}>{tipoLabel(t.veiculo?.tipo_veiculo)}</td>
                       <td style={s.td}>{t.vaga?.numero ?? '—'}</td>
                       <td style={s.td}>{horaBR(t.hora_entrada)}</td>
-                      <td style={s.td}>
-                        <button style={s.olhoBtn} title="Ver detalhes" onClick={() => setDetalhe(t)}><IconeOlho /></button>
+                      <td style={s.tdAcoes}>
+                        <button style={s.olhoBtn} title="Ver detalhes" aria-label="Ver detalhes" onClick={() => setDetalhe(t)}><IconeOlho /></button>
                         <button style={s.saidaBtn} onClick={() => iniciarSaida(t)}>Registrar saída</button>
                       </td>
                     </tr>
                   ))}
                   {ativas.length === 0 && (
-                    <tr><td style={s.td} colSpan={6}>Nenhum carro no pátio agora.</td></tr>
+                    <tr><td style={s.td} colSpan={6}>Nenhum veículo no pátio agora.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -452,7 +479,7 @@ export default function Operacao() {
           <div style={s.modalCard} onClick={(e) => e.stopPropagation()}>
             <div style={s.modalHeader}>
               <h3 style={s.modalTitle}>Detalhes do veículo</h3>
-              <button style={s.modalClose} onClick={() => setDetalhe(null)}>✕</button>
+              <button style={s.modalClose} aria-label="Fechar" onClick={() => setDetalhe(null)}>✕</button>
             </div>
             <Info label="Placa" valor={detalhe.veiculo?.placa} />
             <Info label="Modelo" valor={detalhe.veiculo?.modelo} />
@@ -474,7 +501,7 @@ export default function Operacao() {
               <>
                 <div style={s.modalHeader}>
                   <h3 style={s.modalTitle}>Pagamento da saída</h3>
-                  <button style={s.modalClose} onClick={fecharSaida}>✕</button>
+                  <button style={s.modalClose} aria-label="Fechar" onClick={fecharSaida}>✕</button>
                 </div>
                 <Info label="Placa" valor={saida.t.veiculo?.placa} />
                 <Info label="Vaga" valor={saida.t.vaga?.numero} />
@@ -525,33 +552,80 @@ export default function Operacao() {
         </div>
       )}
 
-      <style>{`*,*::before,*::after{box-sizing:border-box}html,body,#root{margin:0;width:100vw;min-height:100vh}`}</style>
+      <style>{`
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body, #root { margin: 0; width: 100%; min-height: 100vh; }
+        /* Neutraliza o estilo global do index.css (largura fixa e texto centralizado) */
+        #root { max-width: none; text-align: left; border-inline: none; }
+
+        /* Grade do formulário de entrada (12 colunas) */
+        .op-form {
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          gap: 16px 12px;
+          align-items: end;
+        }
+        .op-placa  { grid-column: span 5; }
+        .op-modelo { grid-column: span 4; }
+        .op-tipo   { grid-column: span 3; }
+        .op-dono   { grid-column: span 4; }
+        .op-tel    { grid-column: span 4; }
+        .op-vaga   { grid-column: span 4; }
+        .op-rodape {
+          grid-column: 1 / -1;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+
+        .op-input::placeholder { color: rgba(255,255,255,0.4); }
+        .op-input:focus {
+          border-color: ${ORANGE} !important;
+          box-shadow: 0 0 0 3px rgba(249,96,0,0.25);
+        }
+        .op-btn:hover:not(:disabled) { filter: brightness(1.08); }
+
+        @media (max-width: 900px) {
+          .op-placa  { grid-column: span 12; }
+          .op-modelo { grid-column: span 8; }
+          .op-tipo   { grid-column: span 4; }
+          .op-dono, .op-tel { grid-column: span 6; }
+          .op-vaga   { grid-column: span 12; }
+        }
+        @media (max-width: 600px) {
+          .op-form > * { grid-column: 1 / -1 !important; }
+          .op-rodape { flex-direction: column-reverse; align-items: stretch; }
+          .op-rodape .op-btn { width: 100%; }
+        }
+      `}</style>
     </div>
   );
 }
 
 const s = {
-  page: { minHeight: '100vh', width: '100vw', position: 'relative', overflowX: 'hidden', backgroundImage: `url(${bgEstacionamento})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed', display: 'flex', flexDirection: 'column', fontFamily: "'Inter', system-ui, sans-serif" },
+  page: { minHeight: '100vh', width: '100%', position: 'relative', overflowX: 'hidden', backgroundImage: `url(${bgEstacionamento})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed', display: 'flex', flexDirection: 'column', fontFamily: "'Inter', system-ui, sans-serif" },
   bgOverlay: { position: 'fixed', inset: 0, background: `linear-gradient(100deg, rgba(0,13,71,0.65) 0%, rgba(0,22,122,0.85) 45%, ${NAVY} 85%, ${NAVY_DARK} 100%)`, zIndex: 0 },
-  nav: { position: 'relative', zIndex: 2, padding: '20px 48px', borderBottom: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(0,13,71,0.4)', backdropFilter: 'blur(10px)' },
+  nav: { position: 'relative', zIndex: 2, padding: '16px clamp(16px, 4vw, 48px)', borderBottom: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(0,13,71,0.4)', backdropFilter: 'blur(10px)' },
   navInner: { width: '100%', maxWidth: 1200, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   navLogo: { height: 60, objectFit: 'contain', mixBlendMode: 'screen' },
   content: { position: 'relative', zIndex: 1, maxWidth: 1200, width: '90%', margin: '0 auto', padding: '32px 0 60px', display: 'flex', flexDirection: 'column', gap: 20 },
-  title: { fontSize: 32, fontWeight: 800, margin: '0 0 6px', color: '#fff' },
-  subtitle: { fontSize: 15, color: 'rgba(255,255,255,0.75)', margin: 0 },
+  title: { fontSize: 'clamp(24px, 4vw, 32px)', fontWeight: 800, margin: '0 0 6px', color: '#fff', textAlign: 'left', letterSpacing: 'normal' },
+  subtitle: { fontSize: 15, color: 'rgba(255,255,255,0.75)', margin: 0, textAlign: 'left' },
   aviso: { padding: '12px 16px', borderRadius: 4, fontSize: 14, fontWeight: 600, backdropFilter: 'blur(14px)' },
   avisoOk: { background: 'rgba(163,230,53,0.12)', border: '1px solid rgba(163,230,53,0.4)', color: LIME },
   avisoErro: { background: 'rgba(255,80,80,0.12)', border: '1px solid rgba(255,80,80,0.4)', color: '#ffb4a2' },
   cardWrapper: { position: 'relative', width: '100%' },
-  card: { padding: 24, borderRadius: 4, background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(14px)', border: '1px solid rgba(255,255,255,0.18)', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: 14 },
-  sectionTitle: { fontSize: 18, fontWeight: 700, color: '#fff', margin: 0 },
-  formRow: { position: 'relative', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' },
-  field: { display: 'flex', flexDirection: 'column', gap: 4 },
-  fieldLabel: { fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase' },
-  input: { padding: '10px 12px', borderRadius: 4, border: '1px solid rgba(255,255,255,0.25)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: 14, outline: 'none', colorScheme: 'dark' },
-  reconhecido: { position: 'absolute', left: '50%', bottom: 4, transform: 'translateX(-50%)', margin: 0, fontSize: 13, fontWeight: 600, color: LIME, whiteSpace: 'nowrap', pointerEvents: 'none', animation: 'reconhecidoIn 0.35s ease' },
-  btnFoto: { padding: '10px 14px', borderRadius: 4, border: `1px solid ${ORANGE}`, background: 'rgba(249,96,0,0.12)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' },
-  button: { padding: '10px 18px', borderRadius: 4, border: 'none', backgroundColor: ORANGE, color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' },
+  card: { padding: 24, borderRadius: 4, background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(14px)', border: '1px solid rgba(255,255,255,0.18)', boxShadow: '0 10px 25px rgba(0,0,0,0.25)', display: 'flex', flexDirection: 'column', gap: 16 },
+  sectionTitle: { fontSize: 18, fontWeight: 700, color: '#fff', margin: 0, textAlign: 'left' },
+  field: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
+  fieldLabel: { fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', textAlign: 'left' },
+  input: { width: '100%', height: 42, padding: '0 12px', borderRadius: 4, border: '1px solid rgba(255,255,255,0.25)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#fff', fontSize: 14, outline: 'none', colorScheme: 'dark', transition: 'border-color 0.2s, box-shadow 0.2s' },
+  placaRow: { display: 'flex', gap: 8, alignItems: 'stretch' },
+  reconhecido: { margin: 0, fontSize: 13, fontWeight: 600, color: LIME, animation: 'fadeIn 0.35s ease' },
+  btnFoto: { flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 6, height: 42, padding: '0 12px', borderRadius: 4, border: `1px solid ${ORANGE}`, background: 'rgba(249,96,0,0.12)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' },
+  button: { height: 42, padding: '0 22px', borderRadius: 4, border: 'none', backgroundColor: ORANGE, color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'filter 0.2s' },
   saidaBtn: { padding: '6px 12px', borderRadius: 4, border: 'none', backgroundColor: ORANGE, color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer' },
   olhoBtn: { background: 'transparent', border: 'none', cursor: 'pointer', marginRight: 8, padding: 4, color: 'rgba(255,255,255,0.85)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', verticalAlign: 'middle' },
   modalOverlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16, animation: 'fadeIn 0.2s ease' },
@@ -573,13 +647,14 @@ const s = {
   resultadoIcone: { width: 64, height: 64, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   resultadoTitulo: { margin: 0, fontSize: 22, fontWeight: 800 },
   resultadoTexto: { margin: 0, fontSize: 14, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 },
-  hint: { fontSize: 13, color: 'rgba(255,255,255,0.6)', margin: 0 },
+  hint: { fontSize: 13, color: 'rgba(255,255,255,0.6)', margin: 0, textAlign: 'left' },
   tableResponsive: { overflowX: 'auto' },
   table: { width: '100%', borderCollapse: 'collapse', textAlign: 'left' },
-  th: { padding: '10px 12px', fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.6)', borderBottom: '1px solid rgba(255,255,255,0.15)', textTransform: 'uppercase' },
+  th: { padding: '10px 12px', fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.6)', borderBottom: '1px solid rgba(255,255,255,0.15)', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' },
   tr: { borderBottom: '1px solid rgba(255,255,255,0.08)' },
   td: { padding: '12px', fontSize: 13, color: 'rgba(255,255,255,0.85)' },
   tdBold: { padding: '12px', fontSize: 13, fontWeight: 700, color: '#fff' },
+  tdAcoes: { padding: '12px', fontSize: 13, color: 'rgba(255,255,255,0.85)', whiteSpace: 'nowrap' },
   vagasWrap: { display: 'flex', flexWrap: 'wrap', gap: 8 },
   vagaTag: { padding: '6px 12px', borderRadius: 20, fontSize: 13, fontWeight: 600, border: '1px solid' },
   bracketTopRight: { position: 'absolute', top: -8, right: -8, width: 24, height: 24, borderTop: `3px solid ${ORANGE}`, borderRight: `3px solid ${ORANGE}`, pointerEvents: 'none', zIndex: 2 },
